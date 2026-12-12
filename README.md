@@ -1,6 +1,6 @@
 # Real-Time Balloon Detection (GStreamer + ONNX Runtime + C++)
 
-A low-latency, cross-platform C++ application for real-time YOLO balloon detection using GStreamer (`onnxinference`, `yolov8tensordec`) and OpenCV. Runs natively on **macOS** (Apple Silicon) and **Linux / Raspberry Pi** (`aarch64` / `x86_64`).
+A low-latency, cross-platform C++ application for real-time YOLO balloon detection using GStreamer (`onnxinference`, `yolov8tensordec`) and OpenCV. Runs natively on **macOS** (Apple Silicon).
 
 ---
 
@@ -54,7 +54,6 @@ gst-inspect-1.0 yolov8tensordec
 
 ### 2. Platform Camera Source Requirements
 * **macOS:** Uses `avfvideosrc`. Grant camera permission to your terminal or IDE in **System Settings → Privacy & Security → Camera**.
-* **Raspberry Pi (CSI Camera Module):** Uses `libcamerasrc` (`gstreamer1.0-libcamera`).
 * **Linux (USB Webcam):** Uses `v4l2src` (`device=/dev/video0`).
 
 ---
