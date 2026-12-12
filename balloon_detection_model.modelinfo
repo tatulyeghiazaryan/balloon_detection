@@ -1,0 +1,16 @@
+[modelinfo]
+version=1.0
+group-id=yolov8
+
+[images]
+id=yolov8-input
+type=float32
+dims=1,3,640,640
+dims-order=row-major
+ranges=0.0,1.0;0.0,1.0;0.0,1.0
+
+[output0]
+id=yolo-v8-out
+type=float32
+dims=1,7,8400
+dims-order=col-major
