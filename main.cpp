@@ -1,4 +1,7 @@
+#include <condition_variable>
+#include <future>
 #include <iostream>
+#include <mutex>
 #include <string>
 #include <string_view>
 
@@ -7,6 +10,10 @@
 #include <gst/app/gstappsink.h>
 #include <gst/gst.h>
 #include <opencv2/opencv.hpp>
+
+std::mutex mtx_for_frame;
+std::condition_variable frame_cv;
+bool frame_ready = false;
 
 /**
  * @brief Parses a GStreamer pipeline description string and creates the pipeline.
@@ -125,9 +132,29 @@ bool process_sample(GstAppSink* appsink_elem_for_yolov, cv::Mat& frame) {
         return false;
     }
     draw_detections(meta, frame);
+    {
+        std::lock_guard lock(mtx_for_frame);
+        frame_ready = true;
+        frame_cv.notify_one();
+    }
     gst_buffer_unmap(buffer_of_sample, &map);
     gst_sample_unref(yolov_sample);
     return true;
+}
+
+/**
+ * @brief Waits for a frame to be ready and writes it to the video.
+ *
+ * Blocks on the frame condition variable until @c frame_ready is true, then
+ * appends @p frame to the already-open video writer.
+ *
+ * @param writer Open video writer that receives the frame.
+ * @param frame Annotated frame to append.
+ */
+void write_to_file(cv::VideoWriter& writer, cv::Mat& frame) {
+    std::unique_lock lock(mtx_for_frame);
+    frame_cv.wait(lock, [&] { return frame_ready; });
+    writer.write(frame);
 }
 
 /**
@@ -165,6 +192,12 @@ int main(int argc, char* argv[]) {
         std::cerr << "Pipeline was not created properly" << std::endl;
         return 1;
     }
+    std::string is_write_to_file_str = "no";
+    std::cout << "Do you want to record a video of the process? Answer yes or no" << std::endl;
+    std::cin >> is_write_to_file_str;
+    std::transform(is_write_to_file_str.begin(), is_write_to_file_str.end(),
+                   is_write_to_file_str.begin(), [](unsigned char c) { return std::tolower(c); });
+    bool is_write_to_file = (is_write_to_file_str == "yes" || is_write_to_file_str == "y");
     bool status_of_pipeline = start_and_check_pipeline(gst_pipeline);
     if (!status_of_pipeline) {
         std::cerr << "Pipeline did not reach playing state" << std::endl;
@@ -189,10 +222,25 @@ int main(int argc, char* argv[]) {
         gst_object_unref(gst_pipeline);
         return 1;
     }
+    cv::VideoWriter writer;
+    if (is_write_to_file) {
+        const std::string output_path = "output.mp4";
+        const double fps = 30.0;
+        const cv::Size frame_size(640, 640);
+        int fourcc = cv::VideoWriter::fourcc('m', 'p', '4', 'v');
+        if (!writer.open("out.mp4", fourcc, fps, frame_size, true)) {
+            std::cerr << "Failed to open videowriter for: " << output_path << std::endl;
+        }
+    }
     while (true) {
-        bool is_process_sampled = process_sample(appsink_elem_for_yolov, frame);
+        std::future<bool> result =
+            std::async(std::launch::async, process_sample, appsink_elem_for_yolov, std::ref(frame));
+        bool is_process_sampled = result.get();
         if (is_process_sampled) {
             cv::imshow("yolo_out", frame);
+            if (is_write_to_file && writer.isOpened()) {
+                write_to_file(writer, frame);
+            }
             int key = cv::waitKey(1) & 0xFF;
             if (key == 'q' || key == 27)
                 break;
@@ -201,7 +249,7 @@ int main(int argc, char* argv[]) {
             break;
         }
     }
-
+    writer.release();
     gst_object_unref(appsink_yolov);
     gst_element_set_state(gst_pipeline, GST_STATE_NULL);
     gst_object_unref(gst_pipeline);
