@@ -2,6 +2,8 @@
 
 A low-latency, cross-platform C++ application for real-time YOLO balloon detection using GStreamer (`onnxinference`, `yolov8tensordec`) and OpenCV. Runs natively on **macOS** (Apple Silicon).
 
+![Balloon detection demo](demo.gif)
+
 ---
 
 ## Architecture Overview
