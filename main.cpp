@@ -158,6 +158,29 @@ void write_to_file(cv::VideoWriter& writer, cv::Mat& frame) {
 }
 
 /**
+ * @brief Opens the video writer when recording is enabled.
+ *
+ * Configures the writer for 640x640 color frames at 30 FPS. If recording is
+ * disabled, this function leaves @p writer unchanged. Reports an error if the
+ * output file cannot be opened.
+ *
+ * @param writer Video writer to initialize.
+ * @param is_write_to_file Whether video recording is enabled.
+ */
+void check_and_init_record_config(cv::VideoWriter& writer, bool is_write_to_file)
+{
+    if (is_write_to_file) {
+        const std::string output_path = "output.mp4";
+        const double fps = 30.0;
+        const cv::Size frame_size(640, 640);
+        int fourcc = cv::VideoWriter::fourcc('m', 'p', '4', 'v');
+        if (!writer.open("output.mp4", fourcc, fps, frame_size, true)) {
+            std::cerr << "Failed to open videowriter for: " << output_path << std::endl;
+        }
+    }
+}
+
+/**
  * @brief Entry point: initializes GStreamer, runs the detection loop, and displays output.
  *
  * Builds the camera, preprocessing, onnxinference, yolov8tensordec, and appsink pipeline,
@@ -223,15 +246,7 @@ int main(int argc, char* argv[]) {
         return 1;
     }
     cv::VideoWriter writer;
-    if (is_write_to_file) {
-        const std::string output_path = "output.mp4";
-        const double fps = 30.0;
-        const cv::Size frame_size(640, 640);
-        int fourcc = cv::VideoWriter::fourcc('m', 'p', '4', 'v');
-        if (!writer.open("out.mp4", fourcc, fps, frame_size, true)) {
-            std::cerr << "Failed to open videowriter for: " << output_path << std::endl;
-        }
-    }
+    check_and_init_record_config(writer, is_write_to_file);
     while (true) {
         std::future<bool> result =
             std::async(std::launch::async, process_sample, appsink_elem_for_yolov, std::ref(frame));
